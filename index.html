@@ -21,6 +21,22 @@ const KING_RADIUS=15;
 // Two bricks per King build cycle: 30 s on level 1, one second less per level, minimum 1 s.
 function kingBuildIntervalTicks(){return Math.max(1,31-level)*120}
 function kingBottom(){return H-114-paddleBaseH-150}
+// Count only living bricks directly beneath the King's centre in his vertical column.
+function kingBricksBelow(k){
+ const below=q=>q.y>=k.y&&k.x>=q.x&&k.x<=q.x+q.w;
+ return bricks.filter(q=>q.alive&&below(q)).length+builderBricks.filter(below).length;
+}
+function updateKingBuilding(k){
+ // Migrate a King restored from the original five-second build cycle.
+ if(!k.kingBuildDelayV2){k.nextBuildTick=(Number.isFinite(k.nextBuildTick)?k.nextBuildTick-600:gameTicks)+kingBuildIntervalTicks();k.kingBuildDelayV2=true}
+ if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null;return}
+ if(k.kingBuildPaused||!Number.isFinite(k.nextBuildTick)){k.kingBuildPaused=false;k.nextBuildTick=gameTicks+kingBuildIntervalTicks()}
+ if(k.health<3||gameTicks<k.nextBuildTick)return;
+ // Stop immediately if the first brick completes the three-brick protection column.
+ for(let n=0;n<2&&kingBricksBelow(k)<3;n++)placeBuilderBrick(k);
+ if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null}
+ else k.nextBuildTick=gameTicks+kingBuildIntervalTicks();
+}
 function kingSpeed(){return .75*(.25+Math.random()*.30)}
 function kingRandomDirection(k){const a=Math.random()*Math.PI*2,v=kingSpeed();k.moveSpeed=v;k.vx=Math.cos(a)*v;k.vy=Math.sin(a)*v}
 function kingRespeed(k){const v=Math.hypot(k.vx,k.vy);if(v<.001){kingRandomDirection(k);return}const speed=kingSpeed();k.moveSpeed=speed;k.vx*=speed/v;k.vy*=speed/v}
@@ -68,9 +84,7 @@ function updateGhostKings(){
   if(k.y<KING_RADIUS||k.y>bottom){k.y=Math.max(KING_RADIUS,Math.min(bottom,k.y));k.vy*=-1;kingRespeed(k)}
   if(shieldActive)bounceGhostOnShield(k);
   k.y=Math.max(KING_RADIUS,Math.min(bottom,k.y));
-  // Migrate a King restored from the old five-second build cycle, preserving elapsed time.
-  if(!k.kingBuildDelayV2){k.nextBuildTick=(Number.isFinite(k.nextBuildTick)?k.nextBuildTick-600:gameTicks)+kingBuildIntervalTicks();k.kingBuildDelayV2=true}
-  if(k.health>=3&&gameTicks>=k.nextBuildTick){placeBuilderBrick(k);placeBuilderBrick(k);k.nextBuildTick=gameTicks+kingBuildIntervalTicks()}
+  updateKingBuilding(k);
   kingFire(k);
   // A brick directly between the King and dome occupies the front slot.
   const frontProtected=cover&&Math.abs(k.x-cover.x-cover.w/2)<=cover.w/2&&cover.y>=k.y&&cover.y-k.y<=KING_RADIUS+6;
