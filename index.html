@@ -26,15 +26,22 @@ function kingBricksBelow(k){
  const below=q=>q.y>=k.y&&k.x>=q.x&&k.x<=q.x+q.w;
  return bricks.filter(q=>q.alive&&below(q)).length+builderBricks.filter(below).length;
 }
+// Ammunition fabrication replaces brick laying only while the King's column is protected.
+const KING_AMMO_INTERVAL_TICKS=20*120;
+function updateKingAmmoFabrication(k){
+ if(!Number.isFinite(k.nextAmmoFabricationTick))k.nextAmmoFabricationTick=gameTicks+KING_AMMO_INTERVAL_TICKS;
+ if(gameTicks>=k.nextAmmoFabricationTick){k.shotsRemaining=(k.shotsRemaining||0)+2;k.nextAmmoFabricationTick=gameTicks+KING_AMMO_INTERVAL_TICKS}
+}
 function updateKingBuilding(k){
  // Migrate a King restored from the original five-second build cycle.
  if(!k.kingBuildDelayV2){k.nextBuildTick=(Number.isFinite(k.nextBuildTick)?k.nextBuildTick-600:gameTicks)+kingBuildIntervalTicks();k.kingBuildDelayV2=true}
- if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null;return}
+ if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null;updateKingAmmoFabrication(k);return}
+ k.nextAmmoFabricationTick=null;
  if(k.kingBuildPaused||!Number.isFinite(k.nextBuildTick)){k.kingBuildPaused=false;k.nextBuildTick=gameTicks+kingBuildIntervalTicks()}
  if(k.health<3||gameTicks<k.nextBuildTick)return;
  // Stop immediately if the first brick completes the three-brick protection column.
  for(let n=0;n<2&&kingBricksBelow(k)<3;n++)placeBuilderBrick(k);
- if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null}
+ if(kingBricksBelow(k)>=3){k.kingBuildPaused=true;k.nextBuildTick=null;updateKingAmmoFabrication(k)}
  else k.nextBuildTick=gameTicks+kingBuildIntervalTicks();
 }
 function kingSpeed(){return .75*(.25+Math.random()*.30)}
