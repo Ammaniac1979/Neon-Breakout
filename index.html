@@ -18,12 +18,14 @@ function restoreRotationState(){try{const raw=sessionStorage.getItem(ROTATION_SA
 /* Ghost King and royal guards. King and guard affiliation are stored on drops so
    the existing rotation-state serializer preserves them without object references. */
 const KING_RADIUS=15;
+// Two bricks per King build cycle: 30 s on level 1, one second less per level, minimum 1 s.
+function kingBuildIntervalTicks(){return Math.max(1,31-level)*120}
 function kingBottom(){return H-114-paddleBaseH-150}
 function kingSpeed(){return .75*(.25+Math.random()*.30)}
 function kingRandomDirection(k){const a=Math.random()*Math.PI*2,v=kingSpeed();k.moveSpeed=v;k.vx=Math.cos(a)*v;k.vy=Math.sin(a)*v}
 function kingRespeed(k){const v=Math.hypot(k.vx,k.vy);if(v<.001){kingRandomDirection(k);return}const speed=kingSpeed();k.moveSpeed=speed;k.vx*=speed/v;k.vy*=speed/v}
 function kingCreation(cx,cy,ammo){
- const k={type:'skull',king:true,kingId:'king-'+gameTicks+'-'+Math.random().toString(36).slice(2),x:Math.max(KING_RADIUS,Math.min(W-KING_RADIUS,cx)),y:Math.max(KING_RADIUS,Math.min(kingBottom()-KING_RADIUS,cy)),color:'#09060d',health:5,crownBonusGiven:false,shotsRemaining:ammo,immuneUntilTick:gameTicks+240,nextShotTick:gameTicks+360,nextBuildTick:gameTicks+600,kingSpawnTick:gameTicks};
+ const k={type:'skull',king:true,kingId:'king-'+gameTicks+'-'+Math.random().toString(36).slice(2),x:Math.max(KING_RADIUS,Math.min(W-KING_RADIUS,cx)),y:Math.max(KING_RADIUS,Math.min(kingBottom()-KING_RADIUS,cy)),color:'#09060d',health:5,crownBonusGiven:false,shotsRemaining:ammo,immuneUntilTick:gameTicks+240,nextShotTick:gameTicks+360,nextBuildTick:gameTicks+kingBuildIntervalTicks(),kingBuildDelayV2:true,kingSpawnTick:gameTicks};
  kingRandomDirection(k);burst(k.x,k.y,'#ffd83d');beep(145,.25,'triangle');return k;
 }
 function deployGhostKing(){
@@ -66,7 +68,9 @@ function updateGhostKings(){
   if(k.y<KING_RADIUS||k.y>bottom){k.y=Math.max(KING_RADIUS,Math.min(bottom,k.y));k.vy*=-1;kingRespeed(k)}
   if(shieldActive)bounceGhostOnShield(k);
   k.y=Math.max(KING_RADIUS,Math.min(bottom,k.y));
-  if(k.health>=3&&gameTicks>=k.nextBuildTick){placeBuilderBrick(k);placeBuilderBrick(k);k.nextBuildTick=gameTicks+600}
+  // Migrate a King restored from the old five-second build cycle, preserving elapsed time.
+  if(!k.kingBuildDelayV2){k.nextBuildTick=(Number.isFinite(k.nextBuildTick)?k.nextBuildTick-600:gameTicks)+kingBuildIntervalTicks();k.kingBuildDelayV2=true}
+  if(k.health>=3&&gameTicks>=k.nextBuildTick){placeBuilderBrick(k);placeBuilderBrick(k);k.nextBuildTick=gameTicks+kingBuildIntervalTicks()}
   kingFire(k);
   // A brick directly between the King and dome occupies the front slot.
   const frontProtected=cover&&Math.abs(k.x-cover.x-cover.w/2)<=cover.w/2&&cover.y>=k.y&&cover.y-k.y<=KING_RADIUS+6;
@@ -78,7 +82,7 @@ function updateGhostKings(){
   for(const g of guards){if(!g.royalSlot){releaseKingGuard(g);continue}const off={front:[0,30],left:[-30,0],right:[30,0],back:[0,-30]}[g.royalSlot],tx=Math.max(10,Math.min(W-10,k.x+off[0])),ty=Math.max(10,Math.min(kingBottom()-10,k.y+off[1])),dx=tx-g.x,dy=ty-g.y,dist=Math.hypot(dx,dy);if(g.royalArrived||dist<=.8){g.x=tx;g.y=ty;g.vx=k.vx;g.vy=k.vy;g.royalArrived=true}else{const speed=Math.max(.55,Math.hypot(k.vx,k.vy)+.16),move=Math.min(speed,dist);g.vx=dx/dist*move;g.vy=dy/dist*move;g.x+=g.vx;g.y+=g.vy}kingGuardActions(g);if(shieldActive)bounceGhostOnShield(g)}
  }
  for(const g of drops.slice()){if(!kingNormal(g)||g.bottomLineFlashing||!kings.length)continue;let k=kings.reduce((a,q)=>Math.hypot(q.x-g.x,q.y-g.y)<Math.hypot(a.x-g.x,a.y-g.y)?q:a,kings[0]);const dx=k.x-g.x,dy=k.y-g.y,d=Math.hypot(dx,dy);
- if(d<=KING_RADIUS+10){const i=drops.indexOf(g);if(i>=0)drops.splice(i,1);if(k.health<5){const old=k.health;k.health++;if(old===2)k.nextBuildTick=gameTicks+600}else k.shotsRemaining+=3;burst(k.x,k.y,'#ffd83d');beep(460,.07,'sine')}else{const speed=Math.max(.25,Math.hypot(g.vx,g.vy));g.vx=dx/d*speed;g.vy=dy/d*speed}
+ if(d<=KING_RADIUS+10){const i=drops.indexOf(g);if(i>=0)drops.splice(i,1);if(k.health<5){const old=k.health;k.health++;if(old===2)k.nextBuildTick=gameTicks+kingBuildIntervalTicks()}else k.shotsRemaining+=3;burst(k.x,k.y,'#ffd83d');beep(460,.07,'sine')}else{const speed=Math.max(.25,Math.hypot(g.vx,g.vy));g.vx=dx/d*speed;g.vy=dy/d*speed}
  }
 }
 function drawGhostKing(k){
