@@ -160,7 +160,7 @@ function warpBall(q){if(!warpEnabled)return false;
  if(nearest<0){if(q.warpField){let v=Math.hypot(q.vx,q.vy);if(v){q.vx*=q.warpField.speed/v;q.vy*=q.warpField.speed/v}delete q.warpField}return false}
  if(!q.warpField)q.warpField={speed:Math.hypot(q.vx,q.vy),vx:q.vx,vy:q.vy,door:nearest};
  q.warpField.door=nearest;let d=warpDoors[nearest],dx=(d.side<0?0:W)-q.x,dy=d.y+WARP_HEIGHT/2-q.y;
- if(dist<=5){let f=q.warpField;q.warpTransit={entry:nearest,start:gameTicks,vx:f.vx,vy:f.vy,power:q.shieldPowered};delete q.warpField;q.vx=q.vy=0;beep(340,.08,'sine');return true}
+ if(dist<=5||((dx/(12+q.r))**2+(dy/(WARP_HEIGHT/2+q.r))**2<=1)){let f=q.warpField;q.warpTransit={entry:nearest,start:gameTicks,vx:f.vx,vy:f.vy,power:q.shieldPowered};delete q.warpField;q.vx=q.vy=0;beep(340,.08,'sine');return true}
  let a=1200*(.01+.99*(1-dist/125)**2)/7200;q.vx+=dx/dist*a;q.vy+=dy/dist*a;return false;
 }
 function warpBallWall(q,side){if(!warpEnabled||gameTicks<(q.warpImmuneUntil||0))return false;let entry=warpDoors.findIndex(d=>d.side===side&&d.phase==='open'&&Math.abs(q.y-d.y-WARP_HEIGHT/2)<=WARP_HEIGHT/2+q.r);if(entry<0)return false;let f=q.warpField||q;q.warpTransit={entry,start:gameTicks,vx:f.vx,vy:f.vy,power:q.shieldPowered};delete q.warpField;q.x=side<0?q.r:W-q.r;q.vx=q.vy=0;beep(340,.08,'sine');return true}
